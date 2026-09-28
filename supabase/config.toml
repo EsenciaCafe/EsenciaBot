@@ -6,3 +6,7 @@ verify_jwt = false
 
 [functions.esencia-panel-web]
 verify_jwt = false
+
+# Custom read-only watch credential validated inside the handler.
+[functions.esencia-watch-summary]
+verify_jwt = false

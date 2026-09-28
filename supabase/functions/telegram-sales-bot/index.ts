@@ -608,6 +608,29 @@ async function loadSales(period: Period) {
   });
 }
 
+// Read-only, daily aggregate for the watch. Freeze the date once so that requests
+// spanning midnight cannot combine sales and voids from different days.
+export async function loadWatchSummary(now = new Date()) {
+  const date = localDateKey(now);
+  const [sales, voids] = await Promise.all([
+    loadSales(`date:${date}`),
+    loadVoidRangeSummary(date, date)
+  ]);
+  if (voids.truncated) throw new Error('Resumen de vaciados incompleto.');
+  const summary = summarize(sales);
+  return {
+    fecha: date,
+    zonaHoraria: BUSINESS_TIME_ZONE,
+    actualizado: now.toISOString(),
+    vendido: money(summary.net),
+    vaciado: money(voids.amount),
+    vendidoImporte: summary.net,
+    vaciadoImporte: voids.amount,
+    tickets: summary.tickets,
+    vaciados: voids.counted
+  };
+}
+
 export async function loadDetails(period: Period) {
   const sales = await loadSales(period);
   const saleIds = sales.map(row => String(row.id)).filter(Boolean);
