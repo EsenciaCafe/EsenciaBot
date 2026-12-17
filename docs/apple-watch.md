@@ -35,6 +35,10 @@ la app puede conservar un valor anterior; consultar el bot/panel para confirmar.
 - `fecha`: día natural de Canarias, no día de apertura de caja.
 - `actualizado`: inicio de la consulta, en UTC.
 - `vendidoImporte`, `vaciadoImporte`: importes numéricos en euros.
+- `tarjetaImporte`, `efectivoImporte`, `otrosImporte`: desglose neto de las ventas,
+  sin propinas, con devoluciones y pagos mixtos. Tarjeta regalo va en otros,
+  nunca se confunde con tarjeta bancaria. Si un ticket no cuadra con sus pagos,
+  se asigna a otros y `desgloseCompleto` es false.
 - `tickets`, `vaciados`: contadores separados.
 - No se suman los vaciados a dinero cobrado. No se exponen productos, mesas,
   empleados, clientes ni credenciales de las bases de datos.
@@ -53,7 +57,7 @@ por Git; nunca guardarla en el repositorio ni en los archivos públicos de la we
 Desplegar **solo** esta función:
 
 ```sh
-npx supabase functions deploy esencia-watch-summary --project-ref tbqvypdxcgeofsmiqmuo --no-verify-jwt --use-api
+npx supabase functions deploy esencia-watch-summary --remote=tbqvypdxcgeofsmiqmuo --no-verify-jwt --use-api
 node --test tests/*.test.mjs
 ```
 
@@ -63,3 +67,5 @@ actualizar el header en los dos puntos de Complicator. No tocar
 
 Comprobar HTTP 401 sin clave y con clave incorrecta, HTTP 200 con la correcta y
 que `fecha` sea el día actual en Canarias antes de entregar la configuración.
+
+El mismo endpoint es compatible con el [widget Scriptable para iPhone](scriptable.md).

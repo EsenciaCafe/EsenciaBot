@@ -1,4 +1,5 @@
 // Bot privado de Esencia: ventas del TPV y auditoría externa de vaciados.
+import { summarizeWatchPayments } from '../esencia-watch-summary/payments.ts';
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
 const SUPABASE_SECRET_KEYS = Deno.env.get('SUPABASE_SECRET_KEYS') || '';
@@ -626,6 +627,7 @@ export async function loadWatchSummary(now = new Date()) {
     vaciado: money(voids.amount),
     vendidoImporte: summary.net,
     vaciadoImporte: voids.amount,
+    ...summarizeWatchPayments(sales),
     tickets: summary.tickets,
     vaciados: voids.counted
   };

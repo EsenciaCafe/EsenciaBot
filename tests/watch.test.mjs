@@ -11,6 +11,7 @@ globalThis.Deno = {
   serve: () => { throw new Error('Import must not start a server'); }
 };
 const { loadWatchSummary } = await import('../supabase/functions/telegram-sales-bot/index.ts');
+const { summarizeWatchPayments } = await import('../supabase/functions/esencia-watch-summary/payments.ts');
 const { handleWatchRequest, tokenHash } = await import('../supabase/functions/esencia-watch-summary/index.ts');
 const token = 'a'.repeat(64);
 const hash = await tokenHash(token);
@@ -72,6 +73,7 @@ test('Canary summer midnight, net refunds, excludes annulled sales and test void
   assert.equal(result.vaciadoImporte, 8.5);
   assert.equal(result.tickets, 1);
   assert.equal(result.vaciados, 1);
+  assert.equal(result.efectivoImporte + result.tarjetaImporte + result.otrosImporte, result.vendidoImporte);
   assert.match(result.vendido, /17,00\s*€/);
   assert.match(result.vaciado, /8,50\s*€/);
   assert.equal(calls.length, 2);
@@ -120,4 +122,29 @@ test('refuses truncated audit instead of returning partial totals', async t => {
     ? Response.json(Array.from({ length: 1000 }, () => ({ total_amount: 1, counts_in_statistics: true })))
     : Response.json([]));
   await assert.rejects(loadWatchSummary(new Date('2026-01-20T12:00:00Z')), /incompleto/);
+});
+
+test('payment split: mixed payments, tips, signed refunds, gifts and unknown methods', () => {
+  const result = summarizeWatchPayments([
+    { total_amount: 30, payload: { payments: [
+      { method: 'Efectivo', saleAmount: 10, amount: 10 },
+      { method: 'Tarjeta', saleAmount: 20, amount: 23, tipAmount: 3 }
+    ] } },
+    { total_amount: -5, type: 'refund', payment_method: 'Tarjeta' },
+    { total_amount: 2, type: 'refund', payload: { payments: [{ method: 'cash', amount: 2 }] } },
+    { total_amount: 4, payment_method: 'Tarjeta regalo' },
+    { total_amount: 3, payment_method: 'Mixto (2 pagos)' },
+    { total_amount: 1, payment_method: '' },
+    { total_amount: 6, payload: { payments: [{ method: 'card', amount: 7, tipAmount: 1 }] } }
+  ]);
+  assert.deepEqual(result, { efectivoImporte: 8, tarjetaImporte: 21, otrosImporte: 8, desgloseCompleto: true });
+});
+
+test('inconsistent payment amounts are unassigned, never fabricated cash/card', () => {
+  const result = summarizeWatchPayments([
+    { total_amount: 20, payload: { payments: [{ method: 'Tarjeta', amount: 25 }] } },
+    { total_amount: 5, payload: { payments: [{ method: 'Efectivo', amount: 'invalid' }] } },
+    { total_amount: 0.3, payload: { payments: [{ method: 'Tarjeta', saleAmount: 0.1 }, { method: 'cash', saleAmount: 0.2 }] } }
+  ]);
+  assert.deepEqual(result, { efectivoImporte: 0.2, tarjetaImporte: 0.1, otrosImporte: 25, desgloseCompleto: false });
 });
